@@ -33,6 +33,10 @@ import {
   createDefaultRpi5Snapshot,
   createDefaultRpi3Snapshot,
 } from './zodiac-telemetry.js';
+import {
+  readLocalAgyActivity,
+  sanitizeAgyActivityPayload,
+} from './agy-activity.js';
 
 interface PrevCpuSample {
   total: bigint;
@@ -1786,6 +1790,7 @@ async function fetchFromAgent(
       edgeComputeRatioPct:    Math.round(typeof h['edgeComputeRatioPct'] === 'number' ? h['edgeComputeRatioPct'] : 100),
       endpoint:               agentUrl,
       agentSubnet:            deriveAgentSubnet(agentUrl),
+      agyActivity:            sanitizeAgyActivityPayload(h['agyActivity']),
     };
 
   } catch (err) {
@@ -1960,8 +1965,8 @@ export async function probeWorkstationHardware(
       parseFloat(load[2]!.toFixed(2)),
     ];
 
-    // Query Apple Silicon GPU via IOKit, Darwin VM memory, Ollama status, and USB tether concurrently
-    const [gpuInfo, memoryMetrics, ollamaInfo, usbTether] = await Promise.all([
+    // Query Apple Silicon GPU via IOKit, Darwin VM memory, Ollama status, USB tether, and local agy activity concurrently
+    const [gpuInfo, memoryMetrics, ollamaInfo, usbTether, agyActivity] = await Promise.all([
       queryAppleGpuMetrics(),
       queryDarwinMemoryMetrics(totalMemBytes),
       (async (): Promise<{ online: boolean; model: NonNullable<OllamaPsResponse['models']>[number] | null; endpoint: string }> => {
@@ -2066,6 +2071,7 @@ export async function probeWorkstationHardware(
           failClosedIsolated: true,
         };
       })(),
+      readLocalAgyActivity(),
     ]);
 
     // Read recorded inference token metrics from /tmp/zodiac-workstation-telemetry.json
@@ -2216,6 +2222,7 @@ export async function probeWorkstationHardware(
       edgeComputeRatioPct,
       endpoint: ollamaInfo.endpoint || 'http://localhost:11434',
       agentSubnet: '',
+      agyActivity,
     };
   } catch (err) {
     process.stderr.write(

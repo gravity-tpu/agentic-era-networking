@@ -257,6 +257,17 @@ export interface WorkstationTimeSeriesPoint {
   readonly totalTokens: bigint;
 }
 
+export type AgyOperationMode = 'idle' | 'thinking' | 'tool' | 'workflow';
+
+export interface WorkstationAgyActivityTelemetry {
+  readonly active: boolean;
+  readonly mode: AgyOperationMode;
+  readonly activeAgents: number;
+  readonly repo: string;
+  readonly detail: string;
+  readonly elapsedSec: number;
+}
+
 export interface WorkstationUsbTetherTelemetry {
   readonly connected: boolean;
   readonly deviceName: string;
@@ -332,6 +343,8 @@ export interface WorkstationTelemetrySnapshot {
   readonly endpoint: string;
   /** IPv4 /24 CIDR of the resolved agent endpoint, computed by the control plane. Empty string if not determinable. */
   readonly agentSubnet: string;
+  /** Repo-agnostic local Antigravity (agy) execution state on the workstation. */
+  readonly agyActivity?: WorkstationAgyActivityTelemetry | undefined;
   readonly timeSeries?: readonly WorkstationTimeSeriesPoint[];
 }
 
@@ -1049,6 +1062,14 @@ export function createDefaultWorkstationSnapshot(isDisconnected: boolean = true)
     edgeComputeRatioPct: 100.0,
     endpoint: 'http://localhost:11434',
     agentSubnet: '',
+    agyActivity: {
+      active: false,
+      mode: 'idle',
+      activeAgents: 0,
+      repo: '',
+      detail: '',
+      elapsedSec: 0,
+    },
     usbTether: {
       connected: !isDisconnected,
       deviceName: isDisconnected ? 'None' : 'NVIDIA Linux for Tegra',
