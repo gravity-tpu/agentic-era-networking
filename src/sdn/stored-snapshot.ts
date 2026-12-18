@@ -35,7 +35,7 @@ function keepLastPoint(block: unknown): unknown {
   return { ...block, timeSeries: series.length > 0 ? [series[series.length - 1]] : [] };
 }
 
-const DEVICE_KEYS = ['jetson', 'coral', 'workstation', 'rpi5'] as const;
+const DEVICE_KEYS = ['jetson', 'coral', 'workstation', 'rpi5', 'rpi3_1', 'rpi3_2'] as const;
 
 export type StoredSnapshotResult =
   | { readonly ok: true; readonly json: unknown; readonly bytes: number }

@@ -1,0 +1,73 @@
+name: Cloud Jetson Liveness Watchdog
+
+# Out-of-band dead-man's-switch for jetson-orin: runs in GitHub's cloud every 15 minutes
+# (independent of Anker Solix / lab power and MacBook sleep). Queries Neon ZodiacLatestSnapshot
+# and pushes an urgent ntfy alert ONLY when the Jetson stops reporting (zero healthy spam).
+# Note: GitHub's public cron scheduler can jitter by several minutes under platform load; for
+# sub-minute wall-clock precision, hit /api/cron/jetson-watchdog with Bearer CRON_SECRET.
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+    inputs:
+      send_test_push:
+        description: 'Send a one-time test push to ntfy to confirm phone delivery'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jetson-cloud-watchdog
+  cancel-in-progress: false
+
+jobs:
+  check-jetson:
+    name: Probe Neon Heartbeat & Alert ntfy if Offline
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Build Server Artifacts
+        run: npm run build:server
+
+      - name: Check Jetson Liveness
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          ISOLATION_WATCH_NTFY_URL: ${{ secrets.ISOLATION_WATCH_NTFY_URL }}
+          ISOLATION_WATCH_NTFY_TOKEN: ${{ secrets.ISOLATION_WATCH_NTFY_TOKEN }}
+          WATCHDOG_SEND_TEST: ${{ inputs.send_test_push }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ISOLATION_WATCH_NTFY_URL:-}" ]; then
+            echo "::error::ISOLATION_WATCH_NTFY_URL secret is not configured in GitHub repository secrets."
+            exit 1
+          fi
+          if [ -z "${DATABASE_URL:-}" ]; then
+            echo "::error::DATABASE_URL secret is not configured in GitHub repository secrets."
+            exit 1
+          fi
+          if [ "${WATCHDOG_SEND_TEST:-false}" = "true" ]; then
+            node --experimental-strip-types scripts/jetson-cloud-watchdog.ts --test
+          fi
+          node --experimental-strip-types scripts/jetson-cloud-watchdog.ts

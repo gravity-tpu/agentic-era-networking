@@ -70,13 +70,27 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe('prepareStoredSnapshot', () => {
   it('writes BigInt as decimal strings (no precision loss) and keeps only the newest point of each series', () => {
-    const r = prepareStoredSnapshot(liveSnapshot(), DEFAULT_STORED_SNAPSHOT_MAX_BYTES);
+    const r = prepareStoredSnapshot(
+      liveSnapshot({
+        rpi3_1: { status: 'online', timeSeries: [{ timestampMs: 1 }, { timestampMs: 2 }] },
+        rpi3_2: { status: 'online', timeSeries: [{ timestampMs: 10 }, { timestampMs: 20 }] },
+      }),
+      DEFAULT_STORED_SNAPSHOT_MAX_BYTES
+    );
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    const j = r.json as { ports: Array<{ rxBytes: string }>; timeSeries: unknown[]; jetson: { timeSeries: unknown[] } };
+    const j = r.json as {
+      ports: Array<{ rxBytes: string }>;
+      timeSeries: unknown[];
+      jetson: { timeSeries: unknown[] };
+      rpi3_1: { timeSeries: unknown[] };
+      rpi3_2: { timeSeries: unknown[] };
+    };
     expect(j.ports[0]?.rxBytes).toBe('123456789012345678');
     expect(j.timeSeries).toEqual([{ timestampMs: 3, rxBytes: '5' }]);
     expect(j.jetson.timeSeries).toHaveLength(1);
+    expect(j.rpi3_1.timeSeries).toEqual([{ timestampMs: 2 }]);
+    expect(j.rpi3_2.timeSeries).toEqual([{ timestampMs: 20 }]);
   });
 
   it('refuses an oversized snapshot instead of truncating it', () => {

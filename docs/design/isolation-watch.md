@@ -27,7 +27,7 @@ One alert per episode; a worse class (bad to critical to exhausted) alerts again
 
 ## What it does not do
 
-It reports what the bridge's readback says; it cannot see traffic. If the bridge is down or wedged it says so only after three polls, and if the Jetson itself is down the heartbeat stops, which is something a person has to notice. It sends no secrets: only state names, counts and ages, and the logs show the ntfy host, never the topic.
+It reports what the bridge's readback says; it cannot see traffic. If the bridge is down or wedged it says so only after three polls, and if the Jetson itself is down this local watcher stops with it — an independent cloud watchdog (`src/sdn/jetson-cloud-watchdog.ts`, `.github/workflows/jetson-watchdog.yml`, and `api/cron/jetson-watchdog.ts`) closes that fate-sharing gap by checking `ZodiacLatestSnapshot` freshness in Neon every 15 minutes and pushing an urgent alert to `ntfy` whenever the Jetson stops reporting. Neither watcher sends secrets: only state names, counts and ages, and the logs show the ntfy host, never the topic.
 
 ## Validation so far (2026-11-01)
 
